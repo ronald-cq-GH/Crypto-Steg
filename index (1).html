@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoSteg — AES & Steganography Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">// CryptoSteg v1.0</div>
+    <h1>Encrypt.<br>Hide.<br>Reveal.</h1>
+    <div class="tagline">AES-256 cryptography + JPEG steganography — by Ronald Carrasquillo</div>
+  </header>
+
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode(1)">
+      <div class="mode-num">01</div>
+      <div class="mode-title">Hide in Image</div>
+      <div class="mode-sub">Steganography + optional AES</div>
+    </button>
+    <button class="mode-btn" onclick="setMode(2)">
+      <div class="mode-num">02</div>
+      <div class="mode-title">Reveal from Image</div>
+      <div class="mode-sub">Extract hidden message</div>
+    </button>
+    <button class="mode-btn" onclick="setMode(3)">
+      <div class="mode-num">03</div>
+      <div class="mode-title">AES Encrypt</div>
+      <div class="mode-sub">Encrypt plaintext only</div>
+    </button>
+    <button class="mode-btn" onclick="setMode(4)">
+      <div class="mode-num">04</div>
+      <div class="mode-title">AES Decrypt</div>
+      <div class="mode-sub">Decrypt ciphertext</div>
+    </button>
+  </div>
+
+  <div class="panel">
+    <!-- MODE 1: Hide in image -->
+    <div id="m1">
+      <div class="panel-title">// Mode 01 — Embed message in JPEG</div>
+      <div class="toggle-row">
+        <input type="checkbox" id="m1-aes">
+        <label for="m1-aes" style="color:var(--text); text-transform:none; font-size:13px;">Also encrypt with AES-256 before hiding</label>
+      </div>
+      <div class="field">
+        <label>Secret Message</label>
+        <textarea id="m1-text" placeholder="Type the message to hide..."></textarea>
+      </div>
+      <div class="field">
+        <label>JPEG Image</label>
+        <div class="file-drop" id="m1-drop">
+          <input type="file" id="m1-file" accept="image/jpeg,image/jpg,image/png">
+          <div class="drop-text">Drop a JPEG here or click to browse</div>
+          <div class="drop-name" id="m1-fname"></div>
+        </div>
+        <img class="img-preview" id="m1-preview">
+        <div class="note">The message bytes are appended after the JPEG end marker (0xFF 0xD9).</div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="mode1Run()">Hide Message →</button>
+      </div>
+      <div class="output" id="m1-out">
+        <div class="output-header">
+          <span>Output</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="copy-btn" onclick="copyOut('m1-body')">copy</button>
+            <span class="output-status ok" id="m1-status">OK</span>
+          </div>
+        </div>
+        <div class="output-body" id="m1-body"></div>
+      </div>
+      <div class="key-info" id="m1-key">
+        <div style="color:var(--muted);font-size:10px;letter-spacing:0.1em;margin-bottom:4px;">AES-256 KEY (base64) — SAVE THIS TO DECRYPT LATER</div>
+        <div id="m1-keyval"></div>
+        <div style="margin-top:8px">
+          <button class="secondary" onclick="downloadKey('m1-keyval','aes_key.bin')" style="font-size:11px;padding:4px 10px">↓ Download Key</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODE 2: Reveal from image -->
+    <div id="m2" style="display:none">
+      <div class="panel-title">// Mode 02 — Extract hidden message</div>
+      <div class="field">
+        <label>JPEG Image (with hidden message)</label>
+        <div class="file-drop" id="m2-drop">
+          <input type="file" id="m2-file" accept="image/jpeg,image/jpg,image/png">
+          <div class="drop-text">Drop the stego image here (JPEG or PNG)</div>
+          <div class="drop-name" id="m2-fname"></div>
+        </div>
+        <img class="img-preview" id="m2-preview">
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="mode2Run()">Extract Message →</button>
+      </div>
+      <div class="output" id="m2-out">
+        <div class="output-header">
+          <span>Hidden Message</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="copy-btn" onclick="copyOut('m2-body')">copy</button>
+            <span class="output-status ok" id="m2-status">FOUND</span>
+          </div>
+        </div>
+        <div class="output-body" id="m2-body"></div>
+      </div>
+      <div id="m2-decrypt-section" style="display:none;margin-top:1rem">
+        <hr class="sep" style="margin:1rem 0">
+        <div style="font-size:12px;font-family:var(--mono);color:var(--muted);margin-bottom:1rem">Message looks like AES-256 ciphertext (base64). Provide the key to decrypt:</div>
+        <div class="field">
+          <label>AES Key File (.bin) or Paste Base64 Key</label>
+          <div class="file-drop" style="margin-bottom:8px" id="m2-kdrop">
+            <input type="file" id="m2-kfile" accept=".bin">
+            <div class="drop-text">Drop .bin key file</div>
+            <div class="drop-name" id="m2-kfname"></div>
+          </div>
+          <div style="font-size:10px;font-family:var(--mono);color:var(--muted);margin:4px 0">— or —</div>
+          <input type="text" id="m2-kpaste" placeholder="Paste base64-encoded key..." style="margin-top:4px">
+        </div>
+        <div class="btn-row">
+          <button class="primary" onclick="mode2Decrypt()">Decrypt →</button>
+        </div>
+        <div class="output" id="m2-dec-out">
+          <div class="output-header">
+            <span>Decrypted Plaintext</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="copy-btn" onclick="copyOut('m2-dec-body')">copy</button>
+              <span class="output-status ok">OK</span>
+            </div>
+          </div>
+          <div class="output-body" id="m2-dec-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODE 3: AES Encrypt -->
+    <div id="m3" style="display:none">
+      <div class="panel-title">// Mode 03 — AES-256 Encrypt</div>
+      <div class="field">
+        <label>Plaintext</label>
+        <textarea id="m3-text" placeholder="Enter text to encrypt..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="mode3Run()">Encrypt →</button>
+      </div>
+      <div class="output" id="m3-out">
+        <div class="output-header">
+          <span>Ciphertext (base64)</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="copy-btn" onclick="copyOut('m3-body')">copy</button>
+            <span class="output-status ok">OK</span>
+          </div>
+        </div>
+        <div class="output-body" id="m3-body"></div>
+      </div>
+      <div class="key-info" id="m3-key">
+        <div style="color:var(--muted);font-size:10px;letter-spacing:0.1em;margin-bottom:4px;">AES-256 KEY (base64) — SAVE THIS TO DECRYPT LATER</div>
+        <div id="m3-keyval"></div>
+        <div style="margin-top:8px">
+          <button class="secondary" onclick="downloadKey('m3-keyval','aes_key.bin')" style="font-size:11px;padding:4px 10px">↓ Download Key</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODE 4: AES Decrypt -->
+    <div id="m4" style="display:none">
+      <div class="panel-title">// Mode 04 — AES-256 Decrypt</div>
+      <div class="field">
+        <label>Ciphertext (base64)</label>
+        <textarea id="m4-cipher" placeholder="Paste the base64 ciphertext..."></textarea>
+      </div>
+      <div class="field">
+        <label>AES Key File (.bin) or Paste Base64 Key</label>
+        <div class="file-drop" id="m4-kdrop">
+          <input type="file" id="m4-kfile" accept=".bin">
+          <div class="drop-text">Drop .bin key file</div>
+          <div class="drop-name" id="m4-kfname"></div>
+        </div>
+        <div style="font-size:10px;font-family:var(--mono);color:var(--muted);margin:8px 0">— or —</div>
+        <input type="text" id="m4-kpaste" placeholder="Paste base64-encoded key...">
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="mode4Run()">Decrypt →</button>
+      </div>
+      <div class="output" id="m4-out">
+        <div class="output-header">
+          <span>Plaintext</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="copy-btn" onclick="copyOut('m4-body')">copy</button>
+            <span class="output-status ok" id="m4-status">OK</span>
+          </div>
+        </div>
+        <div class="output-body" id="m4-body"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="main.js"></script>
+</body>
+</html>
